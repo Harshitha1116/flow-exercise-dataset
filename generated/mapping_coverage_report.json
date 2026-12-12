@@ -1,0 +1,275 @@
+{
+  "generatedAt": "2026-12-11T10:43:09Z",
+  "totalExercises": 1324,
+  "successfullyMappedExercises": 1170,
+  "partiallyMappedExercises": 47,
+  "unmappedExercises": 0,
+  "exercisesRequiringManualReview": 107,
+  "strictMappingCoveragePercent": 88.37,
+  "usableMuscleDataCoveragePercent": 100.0,
+  "totalUniqueSourcePrimaryLabels": 19,
+  "totalUniqueSourceSecondaryLabels": 40,
+  "totalUniqueSourceMuscleLabels": 50,
+  "totalCanonicalMuscleGroups": 35,
+  "canonicalMusclesUsed": [
+    "anterior_deltoid",
+    "back_muscles",
+    "biceps_brachii",
+    "brachialis",
+    "brachioradialis",
+    "calf_muscles",
+    "core_muscles",
+    "deltoids",
+    "erector_spinae",
+    "forearm_muscles",
+    "gluteal_muscles",
+    "hamstrings",
+    "hip_abductors",
+    "hip_adductors",
+    "hip_flexors",
+    "lateral_deltoid",
+    "latissimus_dorsi",
+    "levator_scapulae",
+    "obliques",
+    "pectoral_muscles",
+    "pectoral_muscles_upper",
+    "posterior_deltoid",
+    "quadriceps",
+    "rectus_abdominis",
+    "rhomboids",
+    "rotator_cuff",
+    "serratus_anterior",
+    "soleus",
+    "sternocleidomastoid",
+    "tibialis_anterior",
+    "trapezius",
+    "triceps_brachii",
+    "upper_back_muscles",
+    "wrist_extensors",
+    "wrist_flexors"
+  ],
+  "unsupportedPrimaryTargets": {
+    "cardiovascular system": 29
+  },
+  "unsupportedSecondaryTargets": {
+    "ankles": 11,
+    "feet": 8,
+    "ankle stabilizers": 4,
+    "wrists": 3,
+    "hands": 2
+  },
+  "nonMuscleStructuresExcluded": {
+    "cardiovascular system": 29,
+    "ankles": 11,
+    "feet": 8,
+    "ankle stabilizers": 4,
+    "wrists": 3,
+    "hands": 2
+  },
+  "ambiguousMappingsCount": 243,
+  "exercisesWithoutUsableVisualMuscleRegionsCount": 0,
+  "exercisesWithoutUsableVisualMuscleRegions": [],
+  "sampleAmbiguousMappings": [
+    {
+      "exerciseId": "3294",
+      "exerciseName": "archer push up",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "2355",
+      "exerciseName": "arm slingers hanging bent knee legs",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'back' kept at group level 'back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "2333",
+      "exerciseName": "arm slingers hanging straight legs",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'back' kept at group level 'back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "1314",
+      "exerciseName": "back extension on exercise ball",
+      "status": "requires_review",
+      "notes": [
+        "source target 'spine' resolved to 'erector_spinae' via hinge/extension mechanics"
+      ]
+    },
+    {
+      "exerciseId": "3297",
+      "exerciseName": "back lever",
+      "status": "requires_review",
+      "notes": [
+        "broad regional target 'upper back' preserved without inventing unverified subdivisions",
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0977",
+      "exerciseName": "band front lateral raise",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'upper back' kept at group level 'upper_back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0978",
+      "exerciseName": "band front raise",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'upper back' kept at group level 'upper_back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0988",
+      "exerciseName": "band one arm standing low row",
+      "status": "requires_review",
+      "notes": [
+        "broad regional target 'upper back' preserved without inventing unverified subdivisions"
+      ]
+    },
+    {
+      "exerciseId": "0990",
+      "exerciseName": "band one arm twisting seated row",
+      "status": "requires_review",
+      "notes": [
+        "broad regional target 'upper back' preserved without inventing unverified subdivisions"
+      ]
+    },
+    {
+      "exerciseId": "0993",
+      "exerciseName": "band reverse fly",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'upper back' kept at group level 'upper_back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0997",
+      "exerciseName": "band shoulder press",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'upper back' kept at group level 'upper_back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "1003",
+      "exerciseName": "band squat row",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'back' kept at group level 'back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "1010",
+      "exerciseName": "band straight leg deadlift",
+      "status": "requires_review",
+      "notes": [
+        "source target 'spine' resolved to 'erector_spinae' via hinge/extension mechanics"
+      ]
+    },
+    {
+      "exerciseId": "1012",
+      "exerciseName": "band twisting overhead press",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'upper back' kept at group level 'upper_back_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0027",
+      "exerciseName": "barbell bent over row",
+      "status": "requires_review",
+      "notes": [
+        "broad regional target 'upper back' preserved without inventing unverified subdivisions"
+      ]
+    },
+    {
+      "exerciseId": "0029",
+      "exerciseName": "barbell clean-grip front squat",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0039",
+      "exerciseName": "barbell front chest squat",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0042",
+      "exerciseName": "barbell front squat",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0043",
+      "exerciseName": "barbell full squat",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "1461",
+      "exerciseName": "barbell full squat (back pov)",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "1462",
+      "exerciseName": "barbell full squat (side pov)",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "1545",
+      "exerciseName": "barbell full zercher squat",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "3562",
+      "exerciseName": "barbell glute bridge two legs on bench (male)",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "1436",
+      "exerciseName": "barbell high bar squat",
+      "status": "mapped",
+      "notes": [
+        "broad secondary label 'core' kept at group level 'core_muscles'"
+      ]
+    },
+    {
+      "exerciseId": "0049",
+      "exerciseName": "barbell incline row",
+      "status": "requires_review",
+      "notes": [
+        "broad regional target 'upper back' preserved without inventing unverified subdivisions"
+      ]
+    }
+  ]
+}
