@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guha Fitness — Exercise Frame Animation Library</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">GF</div>
+        <div>
+          <h1>Guha Fitness</h1>
+          <p class="brand-subtitle">Exercise Frame Animation Library</p>
+        </div>
+      </div>
+      <div class="header-stats" id="headerStats" aria-live="polite">
+        Loading dataset...
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="controls-panel" aria-label="Filter and search exercises">
+      <div class="search-row">
+        <label class="visually-hidden" for="searchInput">Search exercises</label>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search exercises by name, muscle, equipment (e.g., pushup, squat, abs)..."
+          autocomplete="off"
+        />
+        <button id="clearFiltersBtn" type="button" class="btn btn-secondary">Reset</button>
+      </div>
+
+      <div class="filters-grid">
+        <div class="filter-field">
+          <label for="bodyPartFilter">Body Part</label>
+          <select id="bodyPartFilter">
+            <option value="">All Body Parts</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="targetFilter">Target Muscle</label>
+          <select id="targetFilter">
+            <option value="">All Target Muscles</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="equipmentFilter">Equipment</label>
+          <select id="equipmentFilter">
+            <option value="">All Equipment</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="difficultyFilter">Difficulty</label>
+          <select id="difficultyFilter">
+            <option value="">All Levels</option>
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="mediaFilter">Animation</label>
+          <select id="mediaFilter">
+            <option value="animated">Animated GIFs Only</option>
+            <option value="all">All Exercises</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="results-bar">
+        <span id="resultsCount">Showing 0 exercises</span>
+        <div class="results-actions">
+          <span id="activeMuscleChip" class="active-muscle-chip hidden"></span>
+          <button id="toggleExplorerMapBtn" type="button" class="btn btn-secondary btn-sm" aria-expanded="true">
+            Hide Muscle Map
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="explorerAnatomyPanel" class="explorer-anatomy-panel" aria-label="Interactive muscle map filter">
+      <div class="explorer-anatomy-header">
+        <div>
+          <h2>Interactive Anatomical Muscle Map</h2>
+          <p>Select any muscle group on the Front or Back view to filter matching exercises.</p>
+        </div>
+        <button id="clearMuscleSelectionBtn" type="button" class="btn btn-secondary btn-sm hidden">
+          Clear Muscle Filter
+        </button>
+      </div>
+      <div id="explorerAnatomyContainer"></div>
+    </section>
+
+    <div id="statusBanner" class="status-banner hidden" role="status"></div>
+
+    <section id="exerciseGrid" class="exercise-grid" aria-label="Exercise cards"></section>
+
+    <div id="paginationBar" class="pagination-bar hidden">
+      <button id="loadMoreBtn" type="button" class="btn btn-primary">Load More Exercises</button>
+    </div>
+  </main>
+
+  <!-- Exercise Details Modal -->
+  <div id="exerciseModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-dialog">
+      <button id="closeModalBtn" type="button" class="modal-close" aria-label="Close exercise details">&times;</button>
+
+      <div class="modal-body">
+        <div class="modal-media-col">
+          <div class="player-stage">
+            <canvas id="detailCanvas" width="480" height="480" aria-label="Animated exercise demonstration"></canvas>
+            <img id="detailGifFallback" class="detail-gif-fallback hidden" alt="" />
+            <div id="detailNoMedia" class="detail-no-media hidden">
+              <p>Instructions-only exercise (no frame images in dataset)</p>
+            </div>
+          </div>
+
+          <div class="phase-track" id="phaseTrack" aria-live="off">
+            <span class="phase-pill" data-step="0">1 · Start</span>
+            <span class="phase-pill" data-step="1">2 · Transition</span>
+            <span class="phase-pill" data-step="2">3 · Peak</span>
+            <span class="phase-pill" data-step="3">2 · Return</span>
+          </div>
+
+          <div class="player-controls" id="playerControls">
+            <div class="playback-buttons">
+              <button id="playPauseBtn" type="button" class="btn btn-primary">
+                <span id="playPauseIcon" aria-hidden="true">❚❚</span>
+                <span id="playPauseLabel">Pause</span>
+              </button>
+              <button id="replayBtn" type="button" class="btn btn-secondary">
+                <span aria-hidden="true">↺</span> Replay
+              </button>
+            </div>
+
+            <div class="speed-group" role="group" aria-label="Animation speed">
+              <span class="speed-label">Speed:</span>
+              <button type="button" class="speed-btn" data-speed="slow">Slow</button>
+              <button type="button" class="speed-btn active" data-speed="normal">Normal</button>
+              <button type="button" class="speed-btn" data-speed="fast">Fast</button>
+            </div>
+          </div>
+          <div class="timing-readout" id="timingReadout">450 ms / frame · Continuous Loop</div>
+        </div>
+
+        <div class="modal-info-col">
+          <div class="modal-badges" id="modalBadges"></div>
+          <h2 id="modalTitle">Exercise Name</h2>
+
+          <dl class="meta-grid" id="modalMeta"></dl>
+
+          <section class="modal-anatomy-section" aria-label="Targeted muscles anatomical diagram">
+            <div class="modal-anatomy-header">
+              <h3>Targeted Muscles</h3>
+              <button id="modalFilterMuscleBtn" type="button" class="btn btn-secondary btn-xs hidden"></button>
+            </div>
+            <div id="modalAnatomyContainer"></div>
+          </section>
+
+          <div class="instructions-block">
+            <h3>Instructions</h3>
+            <ol id="modalInstructions" class="instructions-list"></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/muscle-highlight-adapter.js"></script>
+  <script src="js/anatomical-diagram.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
