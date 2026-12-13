@@ -1,70 +1,78 @@
 /**
- * Guha Fitness — Exercise Frame Animation Frontend
+ * Flow Exercise Dataset & Guha Fitness — Local Viewer Frontend
  *
- * - Lazy-loads GIF previews on exercise cards using IntersectionObserver + native lazy loading.
- * - Paginates large datasets (24 per batch) so hundreds/thousands of GIFs never load at once.
- * - Exercise details modal auto-plays the ping-pong loop (1 -> 2 -> 3 -> 2 -> 1) on <canvas>
- *   by decoding the generated GIF via ImageDecoder (or preloading source frames as fallback),
- *   providing Play, Pause, Replay, and Slow / Normal / Fast speed controls.
+ * - Dynamically consumes `/api/catalog` discovered from `data/`, `assets/`, `generated/`, and `previews/`.
+ * - Displays all exercises with ID + name, original SVG animations, generated GIFs, and preview media.
+ * - Preserves interactive Front/Back anatomical muscle map filtering and detail highlighting.
  */
 
 const PAGE_SIZE = 24;
 const SPEED_MULTIPLIERS = {
-  slow: 1.6,   // ~720 ms at 450ms base
-  normal: 1.0, // 450 ms
-  fast: 0.5,   // ~225 ms
+  slow: 1.6,
+  normal: 1.0,
+  fast: 0.5,
 };
-const SEQUENCE = [0, 1, 2, 1];
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = {
-  manifest: null,
+  catalog: null,
   exercises: [],
+  datasetPreviews: { gifs: [], pngs: [], mp4s: [] },
   muscleMapById: new Map(),
   canonicalMuscles: {},
-  selectedMuscleFilter: null, // { canonical, label }
+  selectedMuscleFilter: null,
   filtered: [],
   renderedCount: 0,
   cardObserver: null,
   activeExercise: null,
+  activeMediaMode: 'svg',
 };
 
 const els = {
-  headerStats: document.getElementById("headerStats"),
-  searchInput: document.getElementById("searchInput"),
-  bodyPartFilter: document.getElementById("bodyPartFilter"),
-  targetFilter: document.getElementById("targetFilter"),
-  equipmentFilter: document.getElementById("equipmentFilter"),
-  difficultyFilter: document.getElementById("difficultyFilter"),
-  mediaFilter: document.getElementById("mediaFilter"),
-  clearFiltersBtn: document.getElementById("clearFiltersBtn"),
-  resultsCount: document.getElementById("resultsCount"),
-  activeMuscleChip: document.getElementById("activeMuscleChip"),
-  toggleExplorerMapBtn: document.getElementById("toggleExplorerMapBtn"),
-  explorerAnatomyPanel: document.getElementById("explorerAnatomyPanel"),
-  explorerAnatomyContainer: document.getElementById("explorerAnatomyContainer"),
-  clearMuscleSelectionBtn: document.getElementById("clearMuscleSelectionBtn"),
-  statusBanner: document.getElementById("statusBanner"),
-  exerciseGrid: document.getElementById("exerciseGrid"),
-  paginationBar: document.getElementById("paginationBar"),
-  loadMoreBtn: document.getElementById("loadMoreBtn"),
-  modal: document.getElementById("exerciseModal"),
-  closeModalBtn: document.getElementById("closeModalBtn"),
-  detailCanvas: document.getElementById("detailCanvas"),
-  detailGifFallback: document.getElementById("detailGifFallback"),
-  detailNoMedia: document.getElementById("detailNoMedia"),
-  phaseTrack: document.getElementById("phaseTrack"),
-  playerControls: document.getElementById("playerControls"),
-  playPauseBtn: document.getElementById("playPauseBtn"),
-  playPauseIcon: document.getElementById("playPauseIcon"),
-  playPauseLabel: document.getElementById("playPauseLabel"),
-  replayBtn: document.getElementById("replayBtn"),
-  timingReadout: document.getElementById("timingReadout"),
-  modalBadges: document.getElementById("modalBadges"),
-  modalTitle: document.getElementById("modalTitle"),
-  modalMeta: document.getElementById("modalMeta"),
-  modalAnatomyContainer: document.getElementById("modalAnatomyContainer"),
-  modalFilterMuscleBtn: document.getElementById("modalFilterMuscleBtn"),
-  modalInstructions: document.getElementById("modalInstructions"),
+  headerStats: document.getElementById('headerStats'),
+  toggleShowcaseBtn: document.getElementById('toggleShowcaseBtn'),
+  showcasePanel: document.getElementById('showcasePanel'),
+  closeShowcaseBtn: document.getElementById('closeShowcaseBtn'),
+  showcaseGrid: document.getElementById('showcaseGrid'),
+  searchInput: document.getElementById('searchInput'),
+  bodyPartFilter: document.getElementById('bodyPartFilter'),
+  targetFilter: document.getElementById('targetFilter'),
+  equipmentFilter: document.getElementById('equipmentFilter'),
+  difficultyFilter: document.getElementById('difficultyFilter'),
+  mediaFilter: document.getElementById('mediaFilter'),
+  clearFiltersBtn: document.getElementById('clearFiltersBtn'),
+  resultsCount: document.getElementById('resultsCount'),
+  activeMuscleChip: document.getElementById('activeMuscleChip'),
+  toggleExplorerMapBtn: document.getElementById('toggleExplorerMapBtn'),
+  explorerAnatomyPanel: document.getElementById('explorerAnatomyPanel'),
+  explorerAnatomyContainer: document.getElementById('explorerAnatomyContainer'),
+  clearMuscleSelectionBtn: document.getElementById('clearMuscleSelectionBtn'),
+  statusBanner: document.getElementById('statusBanner'),
+  exerciseGrid: document.getElementById('exerciseGrid'),
+  paginationBar: document.getElementById('paginationBar'),
+  loadMoreBtn: document.getElementById('loadMoreBtn'),
+  modal: document.getElementById('exerciseModal'),
+  closeModalBtn: document.getElementById('closeModalBtn'),
+  mediaModeTabs: document.getElementById('mediaModeTabs'),
+  detailSvgStage: document.getElementById('detailSvgStage'),
+  detailGifStage: document.getElementById('detailGifStage'),
+  detailPreviewGallery: document.getElementById('detailPreviewGallery'),
+  detailNoMedia: document.getElementById('detailNoMedia'),
+  detailNoMediaText: document.getElementById('detailNoMediaText'),
+  svgFrameStrip: document.getElementById('svgFrameStrip'),
+  phaseTrack: document.getElementById('phaseTrack'),
+  playerControls: document.getElementById('playerControls'),
+  playPauseBtn: document.getElementById('playPauseBtn'),
+  playPauseIcon: document.getElementById('playPauseIcon'),
+  playPauseLabel: document.getElementById('playPauseLabel'),
+  replayBtn: document.getElementById('replayBtn'),
+  timingReadout: document.getElementById('timingReadout'),
+  modalBadges: document.getElementById('modalBadges'),
+  modalTitle: document.getElementById('modalTitle'),
+  modalMeta: document.getElementById('modalMeta'),
+  modalAnatomyContainer: document.getElementById('modalAnatomyContainer'),
+  modalFilterMuscleBtn: document.getElementById('modalFilterMuscleBtn'),
+  modalInstructions: document.getElementById('modalInstructions'),
 };
 
 const muscleAdapter = new window.MuscleHighlightAdapter();
@@ -85,13 +93,13 @@ const modalDiagram = new window.AnatomicalBodyDiagram(els.modalAnatomyContainer,
   interactive: true,
   onSelectMuscle: ({ canonical, label, selected }) => {
     if (!selected) {
-      els.modalFilterMuscleBtn.classList.add("hidden");
+      els.modalFilterMuscleBtn.classList.add('hidden');
       return;
     }
     els.modalFilterMuscleBtn.textContent = `Filter: ${label}`;
     els.modalFilterMuscleBtn.dataset.canonical = canonical;
     els.modalFilterMuscleBtn.dataset.label = label;
-    els.modalFilterMuscleBtn.classList.remove("hidden");
+    els.modalFilterMuscleBtn.classList.remove('hidden');
   },
 });
 
@@ -100,168 +108,76 @@ muscleAdapter.bindMannequin(
   (regionId, color, role) => modalDiagram.paintRegion(regionId, color, role)
 );
 
-class GifAnimationPlayer {
-  constructor(canvas, fallbackImg, noMediaEl, phaseTrackEl, timingReadoutEl) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
-    this.fallbackImg = fallbackImg;
-    this.noMediaEl = noMediaEl;
-    this.phaseTrackEl = phaseTrackEl;
-    this.timingReadoutEl = timingReadoutEl;
-
+class SvgSequencePlayer {
+  constructor() {
     this.frames = [];
-    this.isPlaying = false;
-    this.speedKey = "normal";
+    this.sequence = [0, 1, 2, 1];
     this.baseDurationMs = 450;
+    this.speedKey = 'normal';
     this.stepIndex = 0;
+    this.isPlaying = false;
     this.timerId = null;
     this.loadToken = 0;
-    this.usingFallbackImg = false;
   }
 
   get currentDurationMs() {
     return Math.max(80, Math.round(this.baseDurationMs * SPEED_MULTIPLIERS[this.speedKey]));
   }
 
-  async loadExercise(exercise) {
+  async load(exercise) {
     this.stop();
-    this.cleanupFrames();
     const token = ++this.loadToken;
-
+    this.frames = exercise.svgFrames || [];
+    this.sequence = exercise.sequence?.length ? exercise.sequence : [0, 1, 2, 1];
     this.baseDurationMs = exercise.frameDurationMs || 450;
     this.stepIndex = 0;
-    this.usingFallbackImg = false;
 
-    this.canvas.classList.remove("hidden");
-    this.fallbackImg.classList.add("hidden");
-    this.noMediaEl.classList.add("hidden");
-    els.playerControls.classList.remove("hidden");
-    this.phaseTrackEl.classList.remove("hidden");
+    if (!this.frames.length) return false;
 
-    if (!exercise.gifUrl && (!exercise.sourceFrames || exercise.sourceFrames.length === 0)) {
-      this.canvas.classList.add("hidden");
-      this.noMediaEl.classList.remove("hidden");
-      els.playerControls.classList.add("hidden");
-      this.phaseTrackEl.classList.add("hidden");
-      this.timingReadoutEl.textContent = "No animation frames available";
-      return;
-    }
+    // Preload all SVG frames so swapping src never flickers
+    await Promise.all(
+      this.frames.map((src) => new Promise((resolve) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = resolve;
+        img.src = src;
+      }))
+    );
+    if (token !== this.loadToken) return false;
 
-    this.drawLoadingState();
-
-    let decodedFrames = null;
-
-    // 1. Prefer decoding the generated GIF directly using ImageDecoder
-    if (exercise.gifUrl && typeof window.ImageDecoder === "function") {
-      try {
-        decodedFrames = await this.decodeGifFrames(exercise.gifUrl);
-      } catch (err) {
-        console.warn("ImageDecoder GIF load failed, falling back to source frames:", err);
-      }
-    }
-
-    if (token !== this.loadToken) {
-      if (decodedFrames) {
-        decodedFrames.forEach((f) => typeof f.close === "function" && f.close());
-      }
-      return;
-    }
-
-    // 2. Fallback: load the 3 source frames and arrange in [0, 1, 2, 1] ping-pong order
-    if (!decodedFrames && exercise.sourceFrames && exercise.sourceFrames.length === 3) {
-      try {
-        const imgs = await Promise.all(exercise.sourceFrames.map((src) => this.loadImage(src)));
-        if (token !== this.loadToken) return;
-        decodedFrames = SEQUENCE.map((idx) => imgs[idx]);
-      } catch (err) {
-        console.warn("Source frame fallback failed:", err);
-      }
-    }
-
-    if (token !== this.loadToken) return;
-
-    // 3. Final fallback: display native animated GIF <img>
-    if (!decodedFrames) {
-      this.usingFallbackImg = true;
-      this.canvas.classList.add("hidden");
-      this.fallbackImg.src = exercise.gifUrl;
-      this.fallbackImg.alt = `${exercise.name} animated demonstration`;
-      this.fallbackImg.classList.remove("hidden");
-      this.updateControlsUI();
-      return;
-    }
-
-    this.frames = decodedFrames;
     this.renderCurrentFrame();
-    this.play();
-  }
-
-  async decodeGifFrames(gifUrl) {
-    const resp = await fetch(gifUrl);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const buf = await resp.arrayBuffer();
-    const decoder = new ImageDecoder({ data: buf, type: "image/gif" });
-    await decoder.tracks.ready;
-    const count = decoder.tracks.selectedTrack.frameCount;
-    const frames = [];
-    for (let i = 0; i < count; i++) {
-      const result = await decoder.decode({ frameIndex: i });
-      frames.push(result.image);
+    if (!REDUCED_MOTION.matches && this.frames.length > 1) {
+      this.play();
+    } else {
+      this.updateControlsUI();
     }
-    decoder.close();
-    return frames;
-  }
-
-  loadImage(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error(`Failed to load ${src}`));
-      img.src = src;
-    });
-  }
-
-  drawLoadingState() {
-    const { width, height } = this.canvas;
-    this.ctx.fillStyle = "#181b20";
-    this.ctx.fillRect(0, 0, width, height);
-    this.ctx.fillStyle = "#9aa5b5";
-    this.ctx.font = "16px Inter, sans-serif";
-    this.ctx.textAlign = "center";
-    this.ctx.fillText("Loading animation...", width / 2, height / 2);
+    return true;
   }
 
   renderCurrentFrame() {
-    if (!this.frames.length || this.usingFallbackImg) return;
-    const frame = this.frames[this.stepIndex % this.frames.length];
-    const cw = this.canvas.width;
-    const ch = this.canvas.height;
+    if (!this.frames.length) return;
+    const frameIndex = this.sequence[this.stepIndex % this.sequence.length] ?? 0;
+    const src = this.frames[frameIndex] || this.frames[0];
+    els.detailSvgStage.src = src;
+    els.detailSvgStage.alt = `${state.activeExercise?.name || 'Exercise'} frame ${frameIndex + 1}`;
 
-    this.ctx.fillStyle = "#181b20";
-    this.ctx.fillRect(0, 0, cw, ch);
-
-    const fw = frame.displayWidth || frame.naturalWidth || frame.width || cw;
-    const fh = frame.displayHeight || frame.naturalHeight || frame.height || ch;
-    const scale = Math.min(cw / fw, ch / fh);
-    const dw = fw * scale;
-    const dh = fh * scale;
-    const dx = (cw - dw) / 2;
-    const dy = (ch - dh) / 2;
-    this.ctx.drawImage(frame, dx, dy, dw, dh);
-
-    const pills = this.phaseTrackEl.querySelectorAll(".phase-pill");
-    pills.forEach((pill, idx) => {
-      pill.classList.toggle("active", idx === (this.stepIndex % 4));
+    els.phaseTrack.querySelectorAll('.phase-pill').forEach((pill, idx) => {
+      pill.classList.toggle('active', idx === (this.stepIndex % this.sequence.length));
+    });
+    els.svgFrameStrip.querySelectorAll('.svg-thumb-btn').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === frameIndex);
     });
   }
 
+  jumpToFrame(frameIndex) {
+    this.pause();
+    const seqIdx = this.sequence.indexOf(frameIndex);
+    this.stepIndex = seqIdx >= 0 ? seqIdx : 0;
+    this.renderCurrentFrame();
+  }
+
   play() {
-    if (this.usingFallbackImg) {
-      this.isPlaying = true;
-      this.updateControlsUI();
-      return;
-    }
-    if (!this.frames.length) return;
+    if (this.frames.length <= 1) return;
     this.clearTimer();
     this.isPlaying = true;
     this.updateControlsUI();
@@ -275,31 +191,12 @@ class GifAnimationPlayer {
   }
 
   togglePlayPause() {
-    if (this.usingFallbackImg) {
-      // Native <img> GIF fallback cannot freeze mid-frame; toggle src reload if paused
-      if (this.isPlaying) {
-        this.pause();
-      } else {
-        this.replay();
-      }
-      return;
-    }
-    if (this.isPlaying) {
-      this.pause();
-    } else {
-      this.play();
-    }
+    if (this.isPlaying) this.pause();
+    else this.play();
   }
 
   replay() {
     this.stepIndex = 0;
-    if (this.usingFallbackImg && state.activeExercise?.gifUrl) {
-      this.fallbackImg.src = "";
-      this.fallbackImg.src = state.activeExercise.gifUrl;
-      this.isPlaying = true;
-      this.updateControlsUI();
-      return;
-    }
     this.renderCurrentFrame();
     this.play();
   }
@@ -307,10 +204,10 @@ class GifAnimationPlayer {
   setSpeed(speedKey) {
     if (!SPEED_MULTIPLIERS[speedKey]) return;
     this.speedKey = speedKey;
-    document.querySelectorAll(".speed-btn").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.speed === speedKey);
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.speed === speedKey);
     });
-    if (this.isPlaying && !this.usingFallbackImg) {
+    if (this.isPlaying) {
       this.clearTimer();
       this.scheduleNextTick();
     }
@@ -320,7 +217,7 @@ class GifAnimationPlayer {
   scheduleNextTick() {
     this.timerId = window.setTimeout(() => {
       if (!this.isPlaying || !this.frames.length) return;
-      this.stepIndex = (this.stepIndex + 1) % this.frames.length;
+      this.stepIndex = (this.stepIndex + 1) % this.sequence.length;
       this.renderCurrentFrame();
       this.scheduleNextTick();
     }, this.currentDurationMs);
@@ -334,23 +231,10 @@ class GifAnimationPlayer {
   }
 
   updateControlsUI() {
-    els.playPauseIcon.textContent = this.isPlaying ? "❚❚" : "▶";
-    els.playPauseLabel.textContent = this.isPlaying ? "Pause" : "Play";
-    const statusText = this.isPlaying ? "Continuous Loop" : "Paused";
-    this.timingReadoutEl.textContent = `${this.currentDurationMs} ms / frame · ${statusText}`;
-  }
-
-  cleanupFrames() {
-    for (const f of this.frames) {
-      if (f && typeof f.close === "function") {
-        try {
-          f.close();
-        } catch (_) {
-          // ignore already closed
-        }
-      }
-    }
-    this.frames = [];
+    els.playPauseIcon.textContent = this.isPlaying ? '❚❚' : '▶';
+    els.playPauseLabel.textContent = this.isPlaying ? 'Pause' : 'Play';
+    const statusText = this.isPlaying ? 'Original SVG Loop' : 'Paused';
+    els.timingReadout.textContent = `${this.currentDurationMs} ms / frame · ${statusText}`;
   }
 
   stop() {
@@ -359,13 +243,13 @@ class GifAnimationPlayer {
   }
 }
 
-const player = new GifAnimationPlayer(
-  els.detailCanvas,
-  els.detailGifFallback,
-  els.detailNoMedia,
-  els.phaseTrack,
-  els.timingReadout
-);
+const svgPlayer = new SvgSequencePlayer();
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
 
 function setupLazyObserver() {
   if (state.cardObserver) state.cardObserver.disconnect();
@@ -375,13 +259,13 @@ function setupLazyObserver() {
         if (!entry.isIntersecting) continue;
         const img = entry.target;
         const src = img.dataset.src;
-        if (src && !img.getAttribute("src")) {
+        if (src && !img.getAttribute('src')) {
           img.src = src;
         }
         state.cardObserver.unobserve(img);
       }
     },
-    { rootMargin: "220px 0px" }
+    { rootMargin: '220px 0px' }
   );
 }
 
@@ -389,59 +273,164 @@ function populateSelect(selectEl, values, defaultLabel) {
   const unique = Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b));
   selectEl.innerHTML = `<option value="">${defaultLabel}</option>`;
   for (const val of unique) {
-    const opt = document.createElement("option");
+    const opt = document.createElement('option');
     opt.value = val;
     opt.textContent = val.replace(/\b\w/g, (c) => c.toUpperCase());
     selectEl.appendChild(opt);
   }
 }
 
-function createExerciseCard(ex) {
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = "exercise-card";
-  card.setAttribute("aria-label", `View ${ex.name} details`);
+function renderShowcasePreviews() {
+  const { gifs, pngs, mp4s } = state.datasetPreviews;
+  const items = [
+    ...gifs.map((item) => ({ ...item, type: 'GIF' })),
+    ...pngs.map((item) => ({ ...item, type: 'PNG' })),
+    ...mp4s.map((item) => ({ ...item, type: 'MP4' })),
+  ];
 
-  const media = document.createElement("div");
-  media.className = "card-media";
-
-  if (ex.gifUrl) {
-    const img = document.createElement("img");
-    img.className = "card-gif";
-    img.dataset.src = ex.gifUrl;
-    img.alt = `${ex.name} animation`;
-    img.loading = "lazy";
-    img.decoding = "async";
-    img.onerror = () => {
-      img.remove();
-      const errBox = document.createElement("div");
-      errBox.className = "card-placeholder";
-      errBox.textContent = "Preview unavailable";
-      media.appendChild(errBox);
-    };
-    media.appendChild(img);
-    state.cardObserver.observe(img);
-  } else {
-    const placeholder = document.createElement("div");
-    placeholder.className = "card-placeholder";
-    placeholder.textContent = ex.error ? `Unavailable: ${ex.error}` : "Instructions only";
-    media.appendChild(placeholder);
+  els.showcaseGrid.innerHTML = '';
+  if (!items.length) {
+    els.showcaseGrid.innerHTML = '<div class="card-placeholder">No dataset-wide showcase previews found in previews/.</div>';
+    return;
   }
 
-  const diffPill = document.createElement("span");
+  for (const item of items) {
+    const card = document.createElement('div');
+    card.className = 'showcase-card';
+
+    if (item.type === 'MP4') {
+      const video = document.createElement('video');
+      video.src = item.url;
+      video.controls = true;
+      video.loop = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      card.appendChild(video);
+    } else {
+      const img = document.createElement('img');
+      img.src = item.url;
+      img.alt = `${item.name} dataset preview`;
+      img.loading = 'lazy';
+      card.appendChild(img);
+    }
+
+    const cap = document.createElement('div');
+    cap.className = 'showcase-caption';
+    cap.innerHTML = `<span>${escapeHtml(item.name)}</span><span>${item.type}</span>`;
+    card.appendChild(cap);
+    els.showcaseGrid.appendChild(card);
+  }
+}
+
+function createCardPreviewElement(ex, mediaEl) {
+  const primaryThumb = ex.svgFrames?.[0] || ex.gifUrl || ex.previews?.gifs?.[0] || ex.previews?.pngs?.[0] || null;
+  if (!primaryThumb) {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'card-placeholder';
+    placeholder.textContent = 'No visual preview (Instructions only)';
+    mediaEl.appendChild(placeholder);
+    return null;
+  }
+
+  const img = document.createElement('img');
+  img.className = 'card-gif';
+  img.dataset.src = primaryThumb;
+  img.alt = `${ex.name} (${ex.id}) preview`;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.onerror = () => {
+    img.remove();
+    const errBox = document.createElement('div');
+    errBox.className = 'card-placeholder';
+    errBox.textContent = 'Preview unavailable';
+    mediaEl.appendChild(errBox);
+  };
+  mediaEl.appendChild(img);
+  state.cardObserver.observe(img);
+  return img;
+}
+
+function attachCardHoverAnimation(card, img, ex) {
+  if (!img || !ex.svgFrames || ex.svgFrames.length <= 1 || REDUCED_MOTION.matches) return;
+  const seq = ex.sequence?.length ? ex.sequence : [0, 1, 2, 1];
+  let timer = null;
+  let step = 0;
+
+  const start = () => {
+    if (timer) return;
+    for (const src of ex.svgFrames) {
+      const preload = new Image();
+      preload.src = src;
+    }
+    timer = window.setInterval(() => {
+      step = (step + 1) % seq.length;
+      const idx = seq[step] ?? 0;
+      img.src = ex.svgFrames[idx] || ex.svgFrames[0];
+    }, ex.frameDurationMs || 450);
+  };
+
+  const stop = () => {
+    if (timer) {
+      window.clearInterval(timer);
+      timer = null;
+    }
+    step = 0;
+    img.src = ex.svgFrames[0];
+  };
+
+  card.addEventListener('mouseenter', start);
+  card.addEventListener('mouseleave', stop);
+  card.addEventListener('focus', start);
+  card.addEventListener('blur', stop);
+}
+
+function createExerciseCard(ex) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'exercise-card';
+  card.setAttribute('aria-label', `View ${ex.name} (#${ex.id}) details`);
+
+  const media = document.createElement('div');
+  media.className = 'card-media';
+
+  const img = createCardPreviewElement(ex, media);
+
+  const idPill = document.createElement('span');
+  idPill.className = 'card-id-pill';
+  idPill.textContent = `#${ex.id}`;
+  media.appendChild(idPill);
+
+  const diffPill = document.createElement('span');
   diffPill.className = `difficulty-pill difficulty-${ex.difficulty}`;
   diffPill.textContent = ex.difficulty;
   media.appendChild(diffPill);
 
-  const content = document.createElement("div");
-  content.className = "card-content";
+  const badges = document.createElement('div');
+  badges.className = 'card-media-badges';
+  if (ex.hasSvg) {
+    badges.innerHTML += `<span class="media-chip media-chip-svg">SVG · ${ex.svgFrames.length}f</span>`;
+  }
+  if (ex.hasGif) {
+    badges.innerHTML += '<span class="media-chip">GIF</span>';
+  }
+  if (ex.hasPreviewMedia) {
+    badges.innerHTML += '<span class="media-chip media-chip-preview">Preview</span>';
+  }
+  if (!ex.hasSvg && !ex.hasGif && !ex.hasPreviewMedia) {
+    badges.innerHTML += '<span class="media-chip">Text Only</span>';
+  }
+  media.appendChild(badges);
 
-  const title = document.createElement("h2");
-  title.className = "card-title";
+  const content = document.createElement('div');
+  content.className = 'card-content';
+
+  const title = document.createElement('h2');
+  title.className = 'card-title';
   title.textContent = ex.name;
 
-  const tags = document.createElement("div");
-  tags.className = "card-tags";
+  const tags = document.createElement('div');
+  tags.className = 'card-tags';
   tags.innerHTML = `
     <span class="tag"><strong>Target:</strong> ${escapeHtml(ex.target)}</span>
     <span class="tag"><strong>Part:</strong> ${escapeHtml(ex.bodyPart)}</span>
@@ -453,22 +442,17 @@ function createExerciseCard(ex) {
   card.appendChild(media);
   card.appendChild(content);
 
-  card.addEventListener("click", () => openExerciseModal(ex));
+  attachCardHoverAnimation(card, img, ex);
+  card.addEventListener('click', () => openExerciseModal(ex));
   return card;
-}
-
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = String(text ?? "");
-  return div.innerHTML;
 }
 
 function setDiagramMuscleFilter(canonical, label) {
   state.selectedMuscleFilter = { canonical, label };
   explorerDiagram.highlightCanonicalSelection(canonical);
   els.activeMuscleChip.textContent = `Muscle: ${label} ×`;
-  els.activeMuscleChip.classList.remove("hidden");
-  els.clearMuscleSelectionBtn.classList.remove("hidden");
+  els.activeMuscleChip.classList.remove('hidden');
+  els.clearMuscleSelectionBtn.classList.remove('hidden');
   applyFilters();
 }
 
@@ -476,8 +460,8 @@ function clearDiagramMuscleFilter() {
   state.selectedMuscleFilter = null;
   explorerDiagram.clearSelectedRegion();
   explorerDiagram.highlightCanonicalSelection(null);
-  els.activeMuscleChip.classList.add("hidden");
-  els.clearMuscleSelectionBtn.classList.add("hidden");
+  els.activeMuscleChip.classList.add('hidden');
+  els.clearMuscleSelectionBtn.classList.add('hidden');
   applyFilters();
 }
 
@@ -487,14 +471,10 @@ function exerciseMatchesMuscleFilter(ex, selectedCanonical) {
   const all = [...(mapping.primaryMuscles || []), ...(mapping.secondaryMuscles || [])];
   if (all.includes(selectedCanonical)) return true;
 
-  // Match broad group equivalents (e.g. clicking Upper Pec also matches general Pectoralis,
-  // clicking Anterior Deltoid also matches Deltoids, clicking Soleus matches Calf Muscles)
   const regionIds = window.CANONICAL_TO_SVG_REGIONS[selectedCanonical] || [];
   for (const m of all) {
     const mRegions = window.CANONICAL_TO_SVG_REGIONS[m] || [];
-    if (regionIds.some((r) => mRegions.includes(r))) {
-      return true;
-    }
+    if (regionIds.some((r) => mRegions.includes(r))) return true;
   }
   return false;
 }
@@ -506,24 +486,29 @@ function applyFilters() {
   const equipment = els.equipmentFilter.value;
   const difficulty = els.difficultyFilter.value;
   const mediaMode = els.mediaFilter.value;
-  const muscleFilter = state.selectedMuscleFilter?.canonical || "";
+  const muscleFilter = state.selectedMuscleFilter?.canonical || '';
 
   state.filtered = state.exercises.filter((ex) => {
-    if (mediaMode === "animated" && !ex.gifUrl) return false;
+    if (mediaMode === 'svg' && !ex.hasSvg) return false;
+    if (mediaMode === 'gif' && !ex.hasGif) return false;
+    if (mediaMode === 'preview' && !ex.hasPreviewMedia) return false;
+    if (mediaMode === 'instructions-only' && (ex.hasSvg || ex.hasGif || ex.hasPreviewMedia)) return false;
+
     if (bodyPart && ex.bodyPart !== bodyPart) return false;
     if (target && ex.target !== target) return false;
     if (equipment && ex.equipment !== equipment) return false;
     if (difficulty && ex.difficulty !== difficulty) return false;
     if (muscleFilter && !exerciseMatchesMuscleFilter(ex, muscleFilter)) return false;
+
     if (q) {
-      const hay = `${ex.name} ${ex.target} ${ex.bodyPart} ${ex.equipment} ${ex.difficulty}`.toLowerCase();
+      const hay = `${ex.id} #${ex.id} ${ex.name} ${ex.target} ${ex.bodyPart} ${ex.equipment} ${ex.movementPattern} ${ex.difficulty}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
   state.renderedCount = 0;
-  els.exerciseGrid.innerHTML = "";
+  els.exerciseGrid.innerHTML = '';
   setupLazyObserver();
   renderNextBatch();
 }
@@ -540,115 +525,226 @@ function renderNextBatch() {
   state.renderedCount = nextEnd;
 
   els.resultsCount.textContent = `Showing ${state.renderedCount} of ${total} matching exercises`;
-  els.paginationBar.classList.toggle("hidden", state.renderedCount >= total);
+  els.paginationBar.classList.toggle('hidden', state.renderedCount >= total);
 
   if (total === 0) {
-    els.exerciseGrid.innerHTML = `<div class="card-placeholder">No exercises match your current filters.</div>`;
+    els.exerciseGrid.innerHTML = '<div class="card-placeholder">No exercises match your current filters.</div>';
+  }
+}
+
+function renderSvgStrip(ex) {
+  els.svgFrameStrip.innerHTML = '';
+  if (!ex.svgFrames?.length) {
+    els.svgFrameStrip.classList.add('hidden');
+    return;
+  }
+
+  ex.svgFrames.forEach((src, index) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'svg-thumb-btn';
+    btn.innerHTML = `<img src="${escapeHtml(src)}" alt="Frame ${index + 1}" /><span>Frame ${index + 1}</span>`;
+    btn.addEventListener('click', () => svgPlayer.jumpToFrame(index));
+    els.svgFrameStrip.appendChild(btn);
+  });
+  els.svgFrameStrip.classList.remove('hidden');
+}
+
+function renderPreviewGallery(ex) {
+  const gifs = ex.previews?.gifs || [];
+  const pngs = ex.previews?.pngs || [];
+  const mp4s = ex.previews?.mp4s || [];
+  const total = gifs.length + pngs.length + mp4s.length;
+
+  els.detailPreviewGallery.innerHTML = '';
+  if (!total) return false;
+
+  for (const url of gifs) {
+    const item = document.createElement('div');
+    item.className = 'detail-preview-item';
+    item.innerHTML = `<img src="${escapeHtml(url)}" alt="${escapeHtml(ex.name)} preview GIF" /><span class="detail-preview-label">Preview GIF (${escapeHtml(url)})</span>`;
+    els.detailPreviewGallery.appendChild(item);
+  }
+  for (const url of pngs) {
+    const item = document.createElement('div');
+    item.className = 'detail-preview-item';
+    item.innerHTML = `<img src="${escapeHtml(url)}" alt="${escapeHtml(ex.name)} preview PNG" /><span class="detail-preview-label">Preview PNG (${escapeHtml(url)})</span>`;
+    els.detailPreviewGallery.appendChild(item);
+  }
+  for (const url of mp4s) {
+    const item = document.createElement('div');
+    item.className = 'detail-preview-item';
+    item.innerHTML = `<video src="${escapeHtml(url)}" controls loop muted playsinline></video><span class="detail-preview-label">Preview MP4 (${escapeHtml(url)})</span>`;
+    els.detailPreviewGallery.appendChild(item);
+  }
+  return true;
+}
+
+function hideAllModalStages() {
+  svgPlayer.stop();
+  els.detailSvgStage.classList.add('hidden');
+  els.detailGifStage.classList.add('hidden');
+  els.detailPreviewGallery.classList.add('hidden');
+  els.detailNoMedia.classList.add('hidden');
+  els.svgFrameStrip.classList.add('hidden');
+  els.phaseTrack.classList.add('hidden');
+  els.playerControls.classList.add('hidden');
+}
+
+function setModalMediaMode(mode) {
+  const ex = state.activeExercise;
+  if (!ex) return;
+  state.activeMediaMode = mode;
+
+  els.mediaModeTabs.querySelectorAll('.media-tab').forEach((tab) => {
+    const active = tab.dataset.mode === mode;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+
+  hideAllModalStages();
+
+  if (mode === 'svg') {
+    if (!ex.hasSvg) {
+      els.detailNoMediaText.textContent = 'No original SVG frames exist for this exercise (instructions-only record).';
+      els.detailNoMedia.classList.remove('hidden');
+      els.timingReadout.textContent = 'SVG animation unavailable';
+      return;
+    }
+    els.detailSvgStage.classList.remove('hidden');
+    els.phaseTrack.classList.remove('hidden');
+    els.playerControls.classList.remove('hidden');
+    renderSvgStrip(ex);
+    svgPlayer.load(ex);
+    return;
+  }
+
+  if (mode === 'gif') {
+    if (!ex.gifUrl) {
+      els.detailNoMediaText.textContent = 'No generated GIF exists for this exercise.';
+      els.detailNoMedia.classList.remove('hidden');
+      els.timingReadout.textContent = 'Generated GIF unavailable';
+      return;
+    }
+    els.detailGifStage.src = ex.gifUrl;
+    els.detailGifStage.alt = `${ex.name} generated looping GIF`;
+    els.detailGifStage.classList.remove('hidden');
+    els.timingReadout.textContent = `${ex.frameDurationMs || 450} ms / frame · Generated Looping GIF`;
+    return;
+  }
+
+  if (mode === 'preview') {
+    const hasItems = renderPreviewGallery(ex);
+    if (!hasItems) {
+      els.detailNoMediaText.textContent = 'No standalone GIF, PNG, or MP4 preview exists in previews/ for this exercise. Open "Dataset Previews" in the header for the dataset showcase.';
+      els.detailNoMedia.classList.remove('hidden');
+      els.timingReadout.textContent = 'No standalone preview media';
+      return;
+    }
+    els.detailPreviewGallery.classList.remove('hidden');
+    els.timingReadout.textContent = 'Standalone preview media from repository';
   }
 }
 
 function openExerciseModal(ex) {
   state.activeExercise = ex;
-  els.modalTitle.textContent = ex.name;
+  els.modalTitle.textContent = `${ex.name} (#${ex.id})`;
 
   const mapping = state.muscleMapById.get(ex.id) || null;
   modalDiagram.clearSelectedRegion();
-  els.modalFilterMuscleBtn.classList.add("hidden");
+  els.modalFilterMuscleBtn.classList.add('hidden');
   muscleAdapter.setExerciseMuscles(mapping);
   modalDiagram.highlightByBodyViews(mapping?.bodyView || []);
 
   els.modalBadges.innerHTML = `
+    <span class="badge">#${escapeHtml(ex.id)}</span>
     <span class="badge difficulty-${escapeHtml(ex.difficulty)}">${escapeHtml(ex.difficulty)}</span>
-    <span class="badge">${escapeHtml(ex.movementPattern || "general")}</span>
-    <span class="badge">${ex.gifUrl ? "Animated GIF" : "Instructions Only"}</span>
+    <span class="badge">${escapeHtml(ex.movementPattern || 'general')}</span>
+    <span class="badge">${ex.hasSvg ? 'Original SVG' : 'Instructions Only'}</span>
+    ${ex.hasGif ? '<span class="badge">Generated GIF</span>' : ''}
+    ${ex.hasPreviewMedia ? '<span class="badge">Preview Media</span>' : ''}
   `;
 
   const secondary = mapping?.secondaryMuscleLabels?.length
-    ? mapping.secondaryMuscleLabels.join(", ")
-    : (ex.secondaryMuscles?.length ? ex.secondaryMuscles.join(", ") : "None listed");
+    ? mapping.secondaryMuscleLabels.join(', ')
+    : (ex.secondaryMuscles?.length ? ex.secondaryMuscles.join(', ') : 'None listed');
   const primaryDisplay = mapping?.primaryMuscleLabels?.length
-    ? mapping.primaryMuscleLabels.join(", ")
+    ? mapping.primaryMuscleLabels.join(', ')
     : ex.target;
 
   els.modalMeta.innerHTML = `
+    <div class="meta-item"><dt>Exercise ID</dt><dd>#${escapeHtml(ex.id)}</dd></div>
     <div class="meta-item"><dt>Target Muscle</dt><dd>${escapeHtml(primaryDisplay)}</dd></div>
     <div class="meta-item"><dt>Body Part</dt><dd>${escapeHtml(ex.bodyPart)}</dd></div>
     <div class="meta-item"><dt>Equipment</dt><dd>${escapeHtml(ex.equipment)}</dd></div>
     <div class="meta-item"><dt>Secondary Muscles</dt><dd>${escapeHtml(secondary)}</dd></div>
+    <div class="meta-item"><dt>Licenses</dt><dd>${escapeHtml(ex.dataLicense)}${ex.animationLicense ? ` / ${escapeHtml(ex.animationLicense)}` : ''}</dd></div>
   `;
 
-  els.modalInstructions.innerHTML = "";
-  const steps = ex.instructions?.length ? ex.instructions : ["No written instructions provided."];
+  els.modalInstructions.innerHTML = '';
+  const steps = ex.instructions?.length ? ex.instructions : ['No written instructions provided.'];
   for (const step of steps) {
-    const li = document.createElement("li");
+    const li = document.createElement('li');
     li.textContent = step;
     els.modalInstructions.appendChild(li);
   }
 
-  els.modal.classList.remove("hidden");
-  document.body.style.overflow = "hidden";
-  player.loadExercise(ex);
+  els.modal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+
+  const defaultMode = ex.hasSvg ? 'svg' : (ex.hasGif ? 'gif' : 'preview');
+  setModalMediaMode(defaultMode);
 }
 
 function closeExerciseModal() {
-  player.stop();
-  player.cleanupFrames();
+  hideAllModalStages();
   muscleAdapter.resetMuscleHighlights();
   state.activeExercise = null;
-  els.modal.classList.add("hidden");
-  document.body.style.overflow = "";
+  els.modal.classList.add('hidden');
+  document.body.style.overflow = '';
 }
 
 function showBanner(msg) {
   els.statusBanner.textContent = msg;
-  els.statusBanner.classList.remove("hidden");
+  els.statusBanner.classList.remove('hidden');
 }
 
 async function init() {
   try {
-    const [manifestResp, mappingResp] = await Promise.all([
-      fetch("../generated/manifest.json"),
-      fetch("../generated/exercise_muscle_mapping.json").catch(() => null),
-    ]);
-    if (!manifestResp.ok) {
-      throw new Error(`Could not load ../generated/manifest.json (HTTP ${manifestResp.status})`);
+    const resp = await fetch('/api/catalog');
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
     }
-    const manifest = await manifestResp.json();
-    state.manifest = manifest;
-    state.exercises = manifest.exercises || [];
+    const catalog = await resp.json();
+    state.catalog = catalog;
+    state.exercises = catalog.exercises || [];
+    state.datasetPreviews = catalog.datasetPreviews || { gifs: [], pngs: [], mp4s: [] };
 
-    if (mappingResp && mappingResp.ok) {
-      const mappingData = await mappingResp.json();
-      state.canonicalMuscles = mappingData.canonicalMuscles || {};
+    if (catalog.muscleMapping) {
+      state.canonicalMuscles = catalog.muscleMapping.canonicalMuscles || {};
       state.muscleMapById = new Map(
-        (mappingData.mappings || []).map((m) => [String(m.exerciseId), m])
+        (catalog.muscleMapping.mappings || []).map((m) => [String(m.exerciseId), m])
       );
     }
 
-    const stats = manifest.stats || {};
-    els.headerStats.textContent = `${stats.generatedCount || 0} Animated GIFs · ${state.exercises.length} Total Exercises`;
+    const stats = catalog.stats || {};
+    els.headerStats.textContent = `${stats.totalExercises || 0} Exercises · ${stats.svgAnimatedCount || 0} SVG Animations · ${stats.generatedGifCount || 0} GIFs`;
 
-    if (stats.errorCount > 0) {
-      showBanner(`${stats.errorCount} dataset folder(s) had validation errors and were skipped safely without interrupting the library.`);
-    }
-
-    populateSelect(els.bodyPartFilter, state.exercises.map((e) => e.bodyPart), "All Body Parts");
-    populateSelect(els.targetFilter, state.exercises.map((e) => e.target), "All Target Muscles");
-    populateSelect(els.equipmentFilter, state.exercises.map((e) => e.equipment), "All Equipment");
+    renderShowcasePreviews();
+    populateSelect(els.bodyPartFilter, state.exercises.map((e) => e.bodyPart), 'All Body Parts');
+    populateSelect(els.targetFilter, state.exercises.map((e) => e.target), 'All Target Muscles');
+    populateSelect(els.equipmentFilter, state.exercises.map((e) => e.equipment), 'All Equipment');
 
     applyFilters();
   } catch (err) {
     console.error(err);
-    els.headerStats.textContent = "Manifest load failed";
-    showBanner(
-      `Unable to load exercise manifest (${err.message}). Make sure you generated GIFs first and serve GUHAFIT over a local HTTP server (e.g. python -m http.server 8000).`
-    );
+    els.headerStats.textContent = 'Dataset load failed';
+    showBanner(`Unable to load /api/catalog (${err.message}). Start the local server with "npm start".`);
   }
 }
 
-// Event Listeners
 let searchTimer = null;
-els.searchInput.addEventListener("input", () => {
+els.searchInput.addEventListener('input', () => {
   window.clearTimeout(searchTimer);
   searchTimer = window.setTimeout(applyFilters, 140);
 });
@@ -659,28 +755,38 @@ els.searchInput.addEventListener("input", () => {
   els.equipmentFilter,
   els.difficultyFilter,
   els.mediaFilter,
-].forEach((sel) => sel.addEventListener("change", applyFilters));
+].forEach((sel) => sel.addEventListener('change', applyFilters));
 
-els.clearFiltersBtn.addEventListener("click", () => {
-  els.searchInput.value = "";
-  els.bodyPartFilter.value = "";
-  els.targetFilter.value = "";
-  els.equipmentFilter.value = "";
-  els.difficultyFilter.value = "";
-  els.mediaFilter.value = "animated";
+els.clearFiltersBtn.addEventListener('click', () => {
+  els.searchInput.value = '';
+  els.bodyPartFilter.value = '';
+  els.targetFilter.value = '';
+  els.equipmentFilter.value = '';
+  els.difficultyFilter.value = '';
+  els.mediaFilter.value = 'all';
   clearDiagramMuscleFilter();
 });
 
-els.activeMuscleChip.addEventListener("click", clearDiagramMuscleFilter);
-els.clearMuscleSelectionBtn.addEventListener("click", clearDiagramMuscleFilter);
+els.activeMuscleChip.addEventListener('click', clearDiagramMuscleFilter);
+els.clearMuscleSelectionBtn.addEventListener('click', clearDiagramMuscleFilter);
 
-els.toggleExplorerMapBtn.addEventListener("click", () => {
-  const isHidden = els.explorerAnatomyPanel.classList.toggle("hidden");
-  els.toggleExplorerMapBtn.textContent = isHidden ? "Show Muscle Map" : "Hide Muscle Map";
-  els.toggleExplorerMapBtn.setAttribute("aria-expanded", String(!isHidden));
+els.toggleExplorerMapBtn.addEventListener('click', () => {
+  const isHidden = els.explorerAnatomyPanel.classList.toggle('hidden');
+  els.toggleExplorerMapBtn.textContent = isHidden ? 'Show Muscle Map' : 'Hide Muscle Map';
+  els.toggleExplorerMapBtn.setAttribute('aria-expanded', String(!isHidden));
 });
 
-els.modalFilterMuscleBtn.addEventListener("click", () => {
+els.toggleShowcaseBtn.addEventListener('click', () => {
+  const isHidden = els.showcasePanel.classList.toggle('hidden');
+  els.toggleShowcaseBtn.setAttribute('aria-expanded', String(!isHidden));
+});
+
+els.closeShowcaseBtn.addEventListener('click', () => {
+  els.showcasePanel.classList.add('hidden');
+  els.toggleShowcaseBtn.setAttribute('aria-expanded', 'false');
+});
+
+els.modalFilterMuscleBtn.addEventListener('click', () => {
   const canonical = els.modalFilterMuscleBtn.dataset.canonical;
   const label = els.modalFilterMuscleBtn.dataset.label;
   if (!canonical) return;
@@ -688,36 +794,42 @@ els.modalFilterMuscleBtn.addEventListener("click", () => {
   setDiagramMuscleFilter(canonical, label);
 });
 
-els.loadMoreBtn.addEventListener("click", renderNextBatch);
-els.closeModalBtn.addEventListener("click", closeExerciseModal);
-els.modal.addEventListener("click", (e) => {
-  if (e.target.dataset.closeModal === "true") closeExerciseModal();
+els.mediaModeTabs.addEventListener('click', (e) => {
+  const tab = e.target.closest('.media-tab');
+  if (!tab) return;
+  setModalMediaMode(tab.dataset.mode);
 });
 
-els.playPauseBtn.addEventListener("click", () => player.togglePlayPause());
-els.replayBtn.addEventListener("click", () => player.replay());
-
-document.querySelectorAll(".speed-btn").forEach((btn) => {
-  btn.addEventListener("click", () => player.setSpeed(btn.dataset.speed));
+els.loadMoreBtn.addEventListener('click', renderNextBatch);
+els.closeModalBtn.addEventListener('click', closeExerciseModal);
+els.modal.addEventListener('click', (e) => {
+  if (e.target.dataset.closeModal === 'true') closeExerciseModal();
 });
 
-document.addEventListener("keydown", (e) => {
-  if (els.modal.classList.contains("hidden")) return;
-  if (e.key === "Escape") closeExerciseModal();
-  if (e.key === " " && document.activeElement?.tagName !== "BUTTON") {
+els.playPauseBtn.addEventListener('click', () => svgPlayer.togglePlayPause());
+els.replayBtn.addEventListener('click', () => svgPlayer.replay());
+
+document.querySelectorAll('.speed-btn').forEach((btn) => {
+  btn.addEventListener('click', () => svgPlayer.setSpeed(btn.dataset.speed));
+});
+
+document.addEventListener('keydown', (e) => {
+  if (els.modal.classList.contains('hidden')) return;
+  if (e.key === 'Escape') closeExerciseModal();
+  if (e.key === ' ' && state.activeMediaMode === 'svg' && document.activeElement?.tagName !== 'BUTTON') {
     e.preventDefault();
-    player.togglePlayPause();
+    svgPlayer.togglePlayPause();
   }
 });
 
 let wasPlayingBeforeHide = false;
-document.addEventListener("visibilitychange", () => {
-  if (els.modal.classList.contains("hidden")) return;
+document.addEventListener('visibilitychange', () => {
+  if (els.modal.classList.contains('hidden') || state.activeMediaMode !== 'svg') return;
   if (document.hidden) {
-    wasPlayingBeforeHide = player.isPlaying;
-    if (player.isPlaying) player.pause();
+    wasPlayingBeforeHide = svgPlayer.isPlaying;
+    if (svgPlayer.isPlaying) svgPlayer.pause();
   } else if (wasPlayingBeforeHide) {
-    player.play();
+    svgPlayer.play();
     wasPlayingBeforeHide = false;
   }
 });

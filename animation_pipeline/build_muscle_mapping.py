@@ -471,9 +471,14 @@ def generate_mappings(
     return mapping_payload, report_payload
 
 
+def default_exercises_path() -> Path:
+    root_catalog = Path("data/exercises.json")
+    return root_catalog if root_catalog.is_file() else Path("flow-exercise-dataset/data/exercises.json")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build centralized Guha Fitness exercise-to-muscle mapping")
-    parser.add_argument("--exercises", type=Path, default=Path("flow-exercise-dataset/data/exercises.json"))
+    parser.add_argument("--exercises", type=Path, default=default_exercises_path())
     parser.add_argument("--out-mapping", type=Path, default=Path("generated/exercise_muscle_mapping.json"))
     parser.add_argument("--out-report-json", type=Path, default=Path("generated/mapping_coverage_report.json"))
     parser.add_argument("--out-report-md", type=Path, default=Path("generated/MUSCLE_MAPPING_REPORT.md"))

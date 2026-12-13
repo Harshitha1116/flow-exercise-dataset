@@ -3,33 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Guha Fitness — Exercise Frame Animation Library</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>Flow Exercise Dataset — Local Viewer &amp; Guha Fitness</title>
+  <link rel="stylesheet" href="/frontend/styles.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">GF</div>
+        <div class="brand-mark" aria-hidden="true">FE</div>
         <div>
-          <h1>Guha Fitness</h1>
-          <p class="brand-subtitle">Exercise Frame Animation Library</p>
+          <h1>Flow Exercise Dataset Viewer</h1>
+          <p class="brand-subtitle">Original SVG Animations · Generated GIFs · Previews &amp; Muscle Map</p>
         </div>
       </div>
-      <div class="header-stats" id="headerStats" aria-live="polite">
-        Loading dataset...
+      <div class="header-actions">
+        <button id="toggleShowcaseBtn" type="button" class="btn btn-secondary btn-sm" aria-expanded="false">
+          Dataset Previews (GIF · PNG · MP4)
+        </button>
+        <div class="header-stats" id="headerStats" aria-live="polite">
+          Scanning dataset...
+        </div>
       </div>
     </div>
   </header>
 
   <main class="container">
+    <section id="showcasePanel" class="showcase-panel hidden" aria-label="Dataset showcase previews">
+      <div class="showcase-header">
+        <div>
+          <h2>Dataset Showcase Previews</h2>
+          <p>Discovered dynamically from <code>previews/</code> (GIF, PNG still, and MP4 video).</p>
+        </div>
+        <button id="closeShowcaseBtn" type="button" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <div id="showcaseGrid" class="showcase-grid"></div>
+    </section>
+
     <section class="controls-panel" aria-label="Filter and search exercises">
       <div class="search-row">
-        <label class="visually-hidden" for="searchInput">Search exercises</label>
+        <label class="visually-hidden" for="searchInput">Search exercises by name or ID</label>
         <input
           id="searchInput"
           type="search"
-          placeholder="Search exercises by name, muscle, equipment (e.g., pushup, squat, abs)..."
+          placeholder="Search by exercise name, ID (e.g., 0001), muscle, equipment..."
           autocomplete="off"
         />
         <button id="clearFiltersBtn" type="button" class="btn btn-secondary">Reset</button>
@@ -68,10 +84,13 @@
         </div>
 
         <div class="filter-field">
-          <label for="mediaFilter">Animation</label>
+          <label for="mediaFilter">Media Type</label>
           <select id="mediaFilter">
-            <option value="animated">Animated GIFs Only</option>
             <option value="all">All Exercises</option>
+            <option value="svg">Original SVG Animations</option>
+            <option value="gif">Generated GIFs</option>
+            <option value="preview">Standalone Previews (GIF/PNG/MP4)</option>
+            <option value="instructions-only">Instructions Only</option>
           </select>
         </div>
       </div>
@@ -117,13 +136,22 @@
 
       <div class="modal-body">
         <div class="modal-media-col">
+          <div class="media-mode-tabs" id="mediaModeTabs" role="tablist" aria-label="Media source">
+            <button type="button" class="media-tab active" data-mode="svg" role="tab" aria-selected="true">Original SVG</button>
+            <button type="button" class="media-tab" data-mode="gif" role="tab" aria-selected="false">Generated GIF</button>
+            <button type="button" class="media-tab" data-mode="preview" role="tab" aria-selected="false">Previews</button>
+          </div>
+
           <div class="player-stage">
-            <canvas id="detailCanvas" width="480" height="480" aria-label="Animated exercise demonstration"></canvas>
-            <img id="detailGifFallback" class="detail-gif-fallback hidden" alt="" />
+            <img id="detailSvgStage" class="detail-media-img hidden" alt="" />
+            <img id="detailGifStage" class="detail-media-img hidden" alt="" />
+            <div id="detailPreviewGallery" class="detail-preview-gallery hidden"></div>
             <div id="detailNoMedia" class="detail-no-media hidden">
-              <p>Instructions-only exercise (no frame images in dataset)</p>
+              <p id="detailNoMediaText">No preview available for this exercise.</p>
             </div>
           </div>
+
+          <div class="svg-strip hidden" id="svgFrameStrip" aria-label="Original SVG frames"></div>
 
           <div class="phase-track" id="phaseTrack" aria-live="off">
             <span class="phase-pill" data-step="0">1 · Start</span>
@@ -176,8 +204,8 @@
     </div>
   </div>
 
-  <script src="js/muscle-highlight-adapter.js"></script>
-  <script src="js/anatomical-diagram.js"></script>
-  <script src="app.js"></script>
+  <script src="/frontend/js/muscle-highlight-adapter.js"></script>
+  <script src="/frontend/js/anatomical-diagram.js"></script>
+  <script src="/frontend/app.js"></script>
 </body>
 </html>

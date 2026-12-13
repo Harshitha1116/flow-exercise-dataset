@@ -82,7 +82,8 @@ BENCHMARKS = {
 
 
 def main() -> None:
-    exercises_path = Path("flow-exercise-dataset/data/exercises.json")
+    root_catalog = Path("data/exercises.json")
+    exercises_path = root_catalog if root_catalog.is_file() else Path("flow-exercise-dataset/data/exercises.json")
     mapping_path = Path("generated/exercise_muscle_mapping.json")
     report_path = Path("generated/mapping_coverage_report.json")
 

@@ -52,7 +52,9 @@ assert.equal(rows.length - animated, metadata.instructionsOnlyCount);
 assert.equal(used.size, metadata.svgFrameCount);
 assert.equal(Object.keys(sums).length, used.size);
 assert.equal(retained, metadata.retainedPromptCount);
-const assetFiles = fs.readdirSync(path.join(root, 'assets'), { recursive: true }).filter(f => fs.statSync(path.join(root, 'assets', f)).isFile());
+const assetFiles = fs.readdirSync(path.join(root, 'assets'), { recursive: true })
+  .map(f => f.split(path.sep).join('/'))
+  .filter(f => fs.statSync(path.join(root, 'assets', f)).isFile());
 assert.equal(assetFiles.length, used.size);
 assert(assetFiles.every(f => used.has(`assets/${f}`)));
 console.log(`PASS: ${rows.length} unique exercises; ${animated} animations; ${rows.length - animated} instructions-only; ${used.size} SVG hashes; ${retained} retained prompts.`);

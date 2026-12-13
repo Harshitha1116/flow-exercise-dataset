@@ -101,3 +101,31 @@ Please open an issue with the exercise ID for naming, setup, form, equipment,
 accessibility, or provenance concerns. Description improvements should include
 their source and any unresolved ambiguity. New artwork is not being generated
 as part of this release.
+
+## Local Exercise Viewer & Animation Pipeline
+
+This consolidated workspace integrates the **Guha Fitness** viewer (`frontend/`),
+pre-generated looping GIFs (`generated/`), and Python processing scripts
+(`animation_pipeline/`) on top of the original `flow-exercise-dataset` files.
+
+### Run the local viewer
+
+```sh
+npm start
+```
+
+Then open `http://127.0.0.1:8000/` in your browser. The Node.js server
+(`server.mjs`) dynamically scans `data/exercises.json`, `assets/`,
+`generated/`, and `previews/` on disk and exposes `/api/catalog` so all
+exercises, original SVG frame animations, generated GIFs, PNG/MP4 previews, and
+interactive muscle map filters load automatically without hardcoded entries.
+
+### Animation & muscle-mapping pipeline (optional Python tooling)
+
+- `python animation_pipeline/generate_gifs.py --duration 450 --size 480` —
+  Batch-renders ping-pong looping GIFs (`[0, 1, 2, 1]`) into `generated/`.
+- `python animation_pipeline/validate_gifs.py --duration 450` — Validates
+  generated GIF frame counts, looping, and reverse-frame symmetry.
+- `python animation_pipeline/build_muscle_mapping.py` &
+  `python animation_pipeline/validate_muscle_mapping.py` — Builds and validates
+  anatomical muscle mappings for all 1,324 exercises.

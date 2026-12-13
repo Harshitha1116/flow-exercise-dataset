@@ -4,6 +4,10 @@
   "private": true,
   "description": "Free exercise metadata and custom SVG animation frames",
   "type": "module",
-  "scripts": { "test": "node scripts/validate.mjs" },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "test": "node scripts/validate.mjs"
+  },
   "engines": { "node": ">=22" }
 }

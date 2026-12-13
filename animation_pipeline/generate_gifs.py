@@ -730,11 +730,21 @@ def run_batch(
     return manifest
 
 
+def default_dataset_path() -> Path:
+    root_assets = Path("assets")
+    return root_assets if root_assets.is_dir() else Path("flow-exercise-dataset/assets")
+
+
+def default_catalog_path() -> Path:
+    root_catalog = Path("data/exercises.json")
+    return root_catalog if root_catalog.is_file() else Path("flow-exercise-dataset/data/exercises.json")
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Guha Fitness batch exercise GIF generator")
-    parser.add_argument("--dataset", type=Path, default=Path("flow-exercise-dataset/assets"), help="Path to exercise dataset folders")
+    parser.add_argument("--dataset", type=Path, default=default_dataset_path(), help="Path to exercise dataset folders")
     parser.add_argument("--output", type=Path, default=Path("generated"), help="Output directory for generated GIFs")
-    parser.add_argument("--catalog", type=Path, default=Path("flow-exercise-dataset/data/exercises.json"), help="Optional exercise metadata JSON")
+    parser.add_argument("--catalog", type=Path, default=default_catalog_path(), help="Optional exercise metadata JSON")
     parser.add_argument("--manifest", type=Path, default=Path("generated/manifest.json"), help="Output manifest JSON path")
     parser.add_argument("--size", type=int, default=480, help="Square GIF canvas size in pixels (default: 480)")
     parser.add_argument("--duration", type=int, default=450, help="Frame duration in milliseconds (default: 450)")
